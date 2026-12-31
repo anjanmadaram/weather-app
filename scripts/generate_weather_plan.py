@@ -31,16 +31,20 @@ def get_issue_comments() -> str:
         raise SystemExit("Failed to load issue comments for the plan")
 
     comments = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
-    comments = [
-        comment
-        for comment in comments
-        if not comment["author"].endswith("[bot]") and comment["body"].strip() != "/plan"
-    ]
-    recent_comments = comments[-30:]
-    return "\n\n".join(
-        f"### {comment['author']} ({comment['created_at']})\n{comment['body']}"
-        for comment in recent_comments
-    )
+    human_comments = []
+    for comment in comments:
+        body = comment["body"].strip()
+        if comment["author"].endswith("[bot]"):
+            continue
+        lines = body.splitlines()
+        if lines and lines[0].strip() == "/plan":
+            body = "\n".join(lines[1:]).strip()
+        if body:
+            human_comments.append(
+                f"### {comment['author']} ({comment['created_at']})\n{body}"
+            )
+
+    return "\n\n".join(human_comments[-30:])
 
 
 def main() -> None:
