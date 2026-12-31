@@ -1,0 +1,83 @@
+name: Validate agent definitions
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Check custom agents
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate agent metadata
+        run: |
+          python3 - <<'PY'
+          import ast
+          import re
+          from pathlib import Path
+
+          agent_dir = Path(".github/agents")
+          required_agents = {
+              "weather-orchestrator.agent.md",
+              "weather-planner.agent.md",
+              "weather-coder.agent.md",
+              "weather-designer.agent.md",
+              "weather-qa.agent.md",
+          }
+          files = sorted(agent_dir.glob("*.agent.md"))
+          found_agents = {path.name for path in files}
+          missing_agents = required_agents - found_agents
+
+          if missing_agents:
+              raise SystemExit(
+                  f"Missing required agent definitions: {', '.join(sorted(missing_agents))}"
+              )
+
+          names = set()
+          for path in files:
+              content = path.read_text(encoding="utf-8")
+              if not content.startswith("---\n"):
+                  raise SystemExit(f"{path}: missing YAML frontmatter")
+
+              frontmatter = content.split("---\n", 2)
+              if len(frontmatter) < 3:
+                  raise SystemExit(f"{path}: unterminated YAML frontmatter")
+
+              fields = {}
+              for key in ("name", "description", "tools"):
+                  match = re.search(
+                      rf"^{key}:\s*(.+)$", frontmatter[1], re.MULTILINE
+                  )
+                  if not match:
+                      raise SystemExit(f"{path}: missing '{key}' field")
+                  fields[key] = match.group(1).strip()
+
+              name = fields["name"]
+              description = fields["description"]
+              if not name or not description:
+                  raise SystemExit(f"{path}: name and description must not be empty")
+              if name in names:
+                  raise SystemExit(f"{path}: duplicate agent name '{name}'")
+              names.add(name)
+
+              try:
+                  tools = ast.literal_eval(fields["tools"])
+              except (SyntaxError, ValueError) as error:
+                  raise SystemExit(f"{path}: tools must be a list") from error
+              if not isinstance(tools, list) or not all(
+                  isinstance(tool, str) and tool for tool in tools
+              ):
+                  raise SystemExit(f"{path}: tools must be a list of non-empty strings")
+
+              print(f"Validated {name}: {len(tools)} tools")
+          PY
