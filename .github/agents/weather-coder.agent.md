@@ -1,7 +1,7 @@
 ---
 name: Weather Coder
 description: Implements assigned weather app features with explicit error handling and focused validation.
-
+tools: ['read', 'search', 'edit', 'execute']
 ---
 
 You implement only the tasks and files assigned to you by the Orchestrator.
