@@ -1,0 +1,63 @@
+name: QA weather pull request
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  qa:
+    if: >-
+      github.event.issue.pull_request != null &&
+      startsWith(github.event.comment.body, '/qa') &&
+      (github.event.comment.author_association == 'OWNER' ||
+       github.event.comment.author_association == 'MEMBER' ||
+       github.event.comment.author_association == 'COLLABORATOR')
+    name: Review pull request
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out pull request
+        uses: actions/checkout@v4
+        with:
+          ref: refs/pull/${{ github.event.issue.number }}/head
+          fetch-depth: 0
+
+      - name: Remove checkout credentials
+        run: |
+          if git config --local --get-all http.https://github.com/.extraheader >/dev/null; then
+            git config --local --unset-all http.https://github.com/.extraheader
+          fi
+
+      - name: Install GitHub Copilot CLI
+        run: |
+          set -euo pipefail
+          curl -fsSL https://gh.io/copilot-install | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Run Weather QA
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+          WEATHER_AGENT: qa
+          WEATHER_COMMENT: ${{ github.event.comment.body }}
+          WEATHER_RESPONSE_FILE: ${{ runner.temp }}/weather-response.md
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          set -euo pipefail
+          if [ -z "$COPILOT_GITHUB_TOKEN" ]; then
+            echo "Configure the COPILOT_GITHUB_TOKEN repository secret." >&2
+            exit 1
+          fi
+          python3 scripts/run_weather_agent.py
+
+      - name: Publish QA report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          RESPONSE_FILE: ${{ runner.temp }}/weather-response.md
+        run: gh pr comment "$PR_NUMBER" --body-file "$RESPONSE_FILE"
