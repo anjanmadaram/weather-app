@@ -45,6 +45,16 @@ jobs:
           fi
           python3 scripts/run_weather_agent.py
 
+      - name: Create task issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          CREATED_ISSUES_FILE: ${{ runner.temp }}/created-issues.json
+        run: |
+          set -euo pipefail
+          python3 scripts/create_task_issues.py
+
       - name: Publish coordination report
         env:
           GH_TOKEN: ${{ github.token }}
