@@ -1,8 +1,8 @@
 name: Orchestrate weather issue
 
 on:
-  issue_comment:
-    types: [created]
+  issues:
+    types: [labeled]
 
 permissions:
   contents: read
@@ -12,10 +12,7 @@ jobs:
   orchestrate:
     if: >-
       github.event.issue.pull_request == null &&
-      startsWith(github.event.comment.body, '/orchestrate') &&
-      (github.event.comment.author_association == 'OWNER' ||
-       github.event.comment.author_association == 'MEMBER' ||
-       github.event.comment.author_association == 'COLLABORATOR')
+      github.event.label.name == 'ready-orchestrate'
     name: Coordinate planned work
     runs-on: ubuntu-latest
     timeout-minutes: 25
