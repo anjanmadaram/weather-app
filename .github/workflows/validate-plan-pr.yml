@@ -1,0 +1,93 @@
+name: Validate plan PR
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - 'docs/plans/issue-*-plan.md'
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: read
+
+jobs:
+  validate:
+    name: Validate plan with Weather PR Validator
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+
+      - name: Extract issue number and details
+        id: issue_info
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Extract issue number from PR head ref: plans/issue-{N}
+          issue_number=$(echo "${{ github.head_ref }}" | grep -oE 'issue-[0-9]+' | grep -oE '[0-9]+')
+          echo "issue_number=$issue_number" >> "$GITHUB_OUTPUT"
+          
+          # Fetch issue details
+          issue_data=$(gh issue view "$issue_number" --json title,body,labels)
+          title=$(echo "$issue_data" | jq -r '.title')
+          body=$(echo "$issue_data" | jq -r '.body')
+          labels=$(echo "$issue_data" | jq -r '.labels[].name' | tr '\n' ',' | sed 's/,$//')
+          
+          echo "title=$title" >> "$GITHUB_OUTPUT"
+          echo "body=$body" >> "$GITHUB_OUTPUT"
+          echo "labels=$labels" >> "$GITHUB_OUTPUT"
+
+      - name: Install GitHub Copilot CLI
+        run: |
+          set -euo pipefail
+          curl -fsSL https://gh.io/copilot-install | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Run Weather PR Validator
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          ISSUE_NUMBER: ${{ steps.issue_info.outputs.issue_number }}
+          ISSUE_TITLE: ${{ steps.issue_info.outputs.title }}
+          ISSUE_BODY: ${{ steps.issue_info.outputs.body }}
+          ISSUE_LABELS: ${{ steps.issue_info.outputs.labels }}
+        run: |
+          set -euo pipefail
+          if [ -z "$COPILOT_GITHUB_TOKEN" ]; then
+            echo "Configure the COPILOT_GITHUB_TOKEN repository secret." >&2
+            exit 1
+          fi
+          
+          plan_file="docs/plans/issue-${ISSUE_NUMBER}-plan.md"
+          plan_content=$(cat "$plan_file" 2>/dev/null || echo "Plan file not found")
+          
+          context="You are the Weather PR Validator agent. Review this plan PR and validate it.
+
+Issue #${ISSUE_NUMBER}: ${ISSUE_TITLE}
+Labels: ${ISSUE_LABELS}
+
+Issue Body:
+${ISSUE_BODY}
+
+Plan File (docs/plans/issue-${ISSUE_NUMBER}-plan.md):
+${plan_content}
+
+Tasks:
+1. Verify the plan file is complete and well-structured
+2. Check alignment with the parent issue and plan
+3. Validate that implementation requirements are clear
+4. Ensure prerequisites and dependencies are documented
+5. Confirm validation steps are specific and testable
+6. If all checks pass, approve with ✅ badge
+7. If issues found, request changes with detailed feedback
+
+Provide your validation report and approval decision."
+          
+          copilot --agent=weather-pr-validator --prompt "$context"
