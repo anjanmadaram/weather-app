@@ -30,13 +30,14 @@ The repo has no app code, only agent workflows, docs and scripts. This step adds
        "preview": "vite preview",
        "lint": "eslint .",
        "typecheck": "tsc --noEmit",
-       "test": "vitest --pass-with-no-tests"
+       "test": "vitest --run"
      },
      "dependencies": {
        "react": "^18.2.0",
        "react-dom": "^18.2.0"
      },
      "devDependencies": {
+       "@eslint/js": "^9.0.0",
        "@testing-library/jest-dom": "^6.1.4",
        "@testing-library/react": "^14.0.0",
        "@types/react": "^18.2.0",
@@ -46,14 +47,14 @@ The repo has no app code, only agent workflows, docs and scripts. This step adds
        "eslint-plugin-react-hooks": "^5.0.0",
        "jsdom": "^24.0.0",
        "typescript": "^5.3.0",
-       "typescript-eslint": "^7.0.0",
+       "typescript-eslint": "^8.0.0",
        "vite": "^5.0.0",
        "vitest": "^1.0.0"
      }
    }
    ```
 
-2. **`tsconfig.json`** – Use strict mode with React JSX, bundler resolution, and Vite+Vitest types.
+2. **`tsconfig.json`** – Use strict mode with React JSX, bundler resolution, and Vite+Vitest types. Do NOT include `references` to avoid missing file errors.
    ```json
    {
      "compilerOptions": {
@@ -72,12 +73,11 @@ The repo has no app code, only agent workflows, docs and scripts. This step adds
        "types": ["vite/client", "vitest/globals"],
        "baseUrl": "."
      },
-     "include": ["src", "vite.config.ts"],
-     "references": [{ "path": "./tsconfig.node.json" }]
+     "include": ["src", "vite.config.ts"]
    }
    ```
 
-3. **`vite.config.ts`** – Configure React plugin, `base` from `VITE_BASE_PATH` env var, and vitest with jsdom and `--passWithNoTests`.
+3. **`vite.config.ts`** – Configure React plugin, `base` from `VITE_BASE_PATH` env var, and vitest with jsdom, setupFiles, and `--passWithNoTests`.
    ```typescript
    import { defineConfig } from 'vitest/config';
    import react from '@vitejs/plugin-react';
@@ -94,6 +94,7 @@ The repo has no app code, only agent workflows, docs and scripts. This step adds
      test: {
        globals: true,
        environment: 'jsdom',
+       setupFiles: ['./src/test/setup.ts'],
        passWithNoTests: true,
      },
    });
@@ -159,13 +160,14 @@ The repo has no app code, only agent workflows, docs and scripts. This step adds
    20
    ```
 
-9. **`eslint.config.js`** – Flat config with TypeScript and React hooks plugin.
+9. **`eslint.config.js`** – Flat config with TypeScript and React hooks plugin. Ignore dist/ to prevent linting generated bundle.
    ```javascript
    import js from '@eslint/js';
    import tsEslint from 'typescript-eslint';
    import reactHooks from 'eslint-plugin-react-hooks';
 
    export default [
+     { ignores: ['dist'] },
      js.configs.recommended,
      ...tsEslint.configs.recommended,
      {
@@ -201,25 +203,28 @@ The repo has no app code, only agent workflows, docs and scripts. This step adds
 - `COPILOT_GITHUB_TOKEN` is only for the agent workflows.
 
 ## Risks and edge cases
-- `lint` fails if no ESLint config exists. `test` passes with no test files because `--passWithNoTests` is set; step 5 adds real tests.
+- `lint` fails if no ESLint config exists or if `dist/` is linted. Flat config includes `{ ignores: ['dist'] }` to prevent this post-build.
 - `tsc` errors if `src/` has no valid files or if `main.tsx` imports a missing `App`. Use the placeholder `App.tsx` to prevent errors.
 - Version mismatches between Vite, Vitest and the React plugin. Pinned compatible majors in Assumptions.
+- `typescript-eslint` v8 requires ESLint 9; v7 requires ESLint 8. Do not mix versions.
+- `@eslint/js` must be declared in `devDependencies` for flat config to work.
 - `VITE_BASE_PATH` without a leading and trailing slash can break GitHub Pages assets. Always validate the format: if used, ensure it is `/` or `/app-name/`.
-- `.nvmrc` and `engines.node` must match exactly. Validate with `grep "node" package.json` and `cat .nvmrc`.
+- `.nvmrc` contains `20` and `engines.node` is `>=20.0.0`. These are compatible (the minor patch is not identical, but the major/minor versions align). Confirm the Node version at runtime with `node --version`.
 - Committing `node_modules` or `dist` to source control.
 - In the build output (`dist/index.html`), Vite rewrites asset paths using the `base` setting. With default `base: '/'`, assets are at `/assets/...`. With `VITE_BASE_PATH=/weather-app/`, assets are at `/weather-app/assets/...`. Inspect `dist/index.html` after build to confirm.
+- `src/test/setup.ts` must exist for Vitest's `setupFiles` to work. Confirm the file is created before running tests.
 - Adding CI workflows goes beyond this step. The issue and validation use only npm scripts and the existing workflows expect them to exist.
 
 ## Validation commands
 - `npm ci` installs cleanly.
 - `npm run typecheck` exits 0.
-- `npm run lint` exits 0.
-- `npm test -- --run` exits 0 (uses `--passWithNoTests` setting; no test files yet).
+- `npm run lint` exits 0 (lint ignores `dist/`, so post-build lint still passes).
+- `npm test -- --run` exits 0 (uses `passWithNoTests` setting; no test files yet).
 - `npm run build` creates `dist/index.html` and `dist/assets/` with no errors.
 - `npm run build && cat dist/index.html | grep -o 'src="[^"]*"' | head -1` shows assets with no base prefix, e.g., `src="/assets/main-HASH.js"`.
 - `VITE_BASE_PATH=/weather-app/ npm run build && cat dist/index.html | grep -o 'src="[^"]*"' | head -1` shows assets with the base prefix, e.g., `src="/weather-app/assets/main-HASH.js"`.
-- `npm run dev` serves on `http://localhost:5173` and `curl http://localhost:5173/` returns 200 with the placeholder page.
+- Start `npm run dev` in the background, then `curl http://localhost:5173/` returns 200 with the placeholder page, then kill the dev server.
 - `git status --short` shows no `node_modules` or `dist`.
 - `grep -m1 '"node"' package.json` shows `"node": ">=20.0.0"` (or tighter constraint).
-- `cat .nvmrc` shows `20` and matches the Node constraint in `package.json`.
+- `cat .nvmrc` shows `20` and is compatible with `engines.node >= 20.0.0` in `package.json`.
 
