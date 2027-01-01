@@ -1,8 +1,8 @@
 name: Design weather UI
 
 on:
-  issue_comment:
-    types: [created]
+  issues:
+    types: [labeled]
 
 permissions:
   contents: write
@@ -13,10 +13,7 @@ jobs:
   design:
     if: >-
       github.event.issue.pull_request == null &&
-      startsWith(github.event.comment.body, '/design') &&
-      (github.event.comment.author_association == 'OWNER' ||
-       github.event.comment.author_association == 'MEMBER' ||
-       github.event.comment.author_association == 'COLLABORATOR')
+      github.event.label.name == 'ready-design'
     name: Implement planned UI task
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -54,7 +51,7 @@ jobs:
         env:
           COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
           WEATHER_AGENT: designer
-          WEATHER_COMMENT: ${{ github.event.comment.body }}
+          WEATHER_COMMENT: ''
           WEATHER_RESPONSE_FILE: ${{ runner.temp }}/weather-response.md
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           ISSUE_TITLE: ${{ github.event.issue.title }}

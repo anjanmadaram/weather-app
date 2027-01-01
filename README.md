@@ -12,15 +12,15 @@ This repository includes custom GitHub Copilot agents in `.github/agents/`:
 
 ### Workflow Triggers
 
-Labels and comments are used to trigger agent workflows:
+All workflows are triggered by adding labels to issues and pull requests. An authorized repository collaborator can add these labels to start each workflow step:
 
-| Workflow | Trigger Type | Details |
-|----------|--------------|---------|
-| **Plan weather issue** | Label: `ready` | Automatically triggered on issues labeled "ready" |
-| **Orchestrate weather issue** | Label: `ready-orchestrate` | Automatically triggered on issues labeled "ready-orchestrate" |
-| **Design weather UI** | Comment: `/design {task}` | Triggered by commenting `/design` + task name on the issue |
-| **Implement weather task** | Comment: `/implement {task}` | Triggered by commenting `/implement` + task name on the issue |
-| **QA weather pull request** | Label: `ready-qa` | Automatically triggered on PRs labeled "ready-qa" |
+| Workflow | Trigger Label | On | Purpose |
+|----------|---------------|----|----|
+| **Plan weather issue** | `ready` | Issue | Weather Planner generates implementation plan |
+| **Orchestrate weather issue** | `ready-orchestrate` | Issue | Weather Orchestrator reviews plan and coordinates work |
+| **Design weather UI** | `ready-design` | Issue | Weather Designer implements UI tasks |
+| **Implement weather task** | `ready-implement` | Issue | Weather Coder implements backend/feature tasks |
+| **QA weather pull request** | `ready-qa` | Pull Request | Weather QA reviews and validates changes |
 
 ### Workflow Steps
 
@@ -38,15 +38,13 @@ Labels and comments are used to trigger agent workflows:
    - Dependencies and parallel work opportunities
    - Suggested order of execution
 
-4. **Comment `/design {task}`** → Weather Designer implements the UI task (e.g., `/design Build the accessible interface`)
+4. **Add `ready-design` label** → Weather Designer implements the UI tasks from the plan
    - Opens or updates a UI implementation PR
    - Reports changes and validation results
-   - Replace `{task}` with the exact task name from the plan's "Ordered steps" section
 
-5. **Comment `/implement {task}`** → Weather Coder implements the backend/feature task (e.g., `/implement Scaffold the app`)
+5. **Add `ready-implement` label** → Weather Coder implements the backend/feature tasks from the plan
    - Opens or updates an implementation PR
    - Reports changes and validation results
-   - Replace `{task}` with the exact task name from the plan's "Ordered steps" section
 
 6. **Review implementation PR(s)** → Check agent changes and CI results before merging
 
