@@ -58,7 +58,7 @@ jobs:
           ISSUE_TITLE: ${{ steps.issue_info.outputs.title }}
           ISSUE_BODY: ${{ steps.issue_info.outputs.body }}
           ISSUE_LABELS: ${{ steps.issue_info.outputs.labels }}
-        run: |-
+        run: |
           set -euo pipefail
           if [ -z "$COPILOT_GITHUB_TOKEN" ]; then
             echo "Configure the COPILOT_GITHUB_TOKEN repository secret." >&2
@@ -68,29 +68,7 @@ jobs:
           plan_file="docs/plans/issue-${ISSUE_NUMBER}-plan.md"
           plan_content=$(cat "$plan_file" 2>/dev/null || echo "Plan file not found")
           
-          cat > /tmp/validator_prompt.txt << 'PROMPT_EOF'
-          You are the Weather PR Validator agent. Review this plan PR and validate it.
+          # Decode base64 prompt template and substitute variables
+          PROMPT=$(echo 'WW91IGFyZSB0aGUgV2VhdGhlciBQUiBWYWxpZGF0b3IgYWdlbnQuIFJldmlldyB0aGlzIHBsYW4gUFIgYW5kIHZhbGlkYXRlIGl0LgoKSXNzdWU6ICR7SVNTVUVfVElUTEV9CkxhYmVsczogJHtJU1NVRV9MQUJFTFN9CgpJc3N1ZSBCb2R5Ogoke0lTU1VFX0JPRFl9CgpQbGFuIEZpbGUgKGRvY3MvcGxhbnMvaXNzdWUtJHtJU1NVRV9OVU1CRVJ9LXBsYW4ubWQpOgoke3BsYW5fY29udGVudH0KClRhc2tzOgoxLiBWZXJpZnkgdGhlIHBsYW4gZmlsZSBpcyBjb21wbGV0ZSBhbmQgd2VsbC1zdHJ1Y3R1cmVkCjIuIENoZWNrIGFsaWdubWVudCB3aXRoIHRoZSBwYXJlbnQgaXNzdWUgYW5kIHBsYW4KMy4gVmFsaWRhdGUgdGhhdCBpbXBsZW1lbnRhdGlvbiByZXF1aXJlbWVudHMgYXJlIGNsZWFyCjQuIEVuc3VyZSBwcmVyZXF1aXNpdGVzIGFuZCBkZXBlbmRlbmNpZXMgYXJlIGRvY3VtZW50ZWQKNS4gQ29uZmlybSB2YWxpZGF0aW9uIHN0ZXBzIGFyZSBzcGVjaWZpYyBhbmQgdGVzdGFibGUKNi4gSWYgYWxsIGNoZWNrcyBwYXNzLCBhcHByb3ZlIHdpdGggY2hlY2ttYXJrIGJhZGdlCjcuIElmIGlzc3VlcyBmb3VuZCwgcmVxdWVzdCBjaGFuZ2VzIHdpdGggZGV0YWlsZWQgZmVlZGJhY2sKClByb3ZpZGUgeW91ciB2YWxpZGF0aW9uIHJlcG9ydCBhbmQgYXBwcm92YWwgZGVjaXNpb24uCg==' | base64 -d | envsubst)
           
-          Issue: ${ISSUE_TITLE}
-          Labels: ${ISSUE_LABELS}
-          
-          Issue Body:
-          ${ISSUE_BODY}
-          
-          Plan File (docs/plans/issue-${ISSUE_NUMBER}-plan.md):
-          ${plan_content}
-          
-          Tasks:
-          1. Verify the plan file is complete and well-structured
-          2. Check alignment with the parent issue and plan
-          3. Validate that implementation requirements are clear
-          4. Ensure prerequisites and dependencies are documented
-          5. Confirm validation steps are specific and testable
-          6. If all checks pass, approve with ✅ badge
-          7. If issues found, request changes with detailed feedback
-          
-          Provide your validation report and approval decision.
-          PROMPT_EOF
-          
-          prompt_content=$(cat /tmp/validator_prompt.txt)
-          copilot --agent=weather-pr-validator --prompt "$prompt_content"
+          copilot --agent=weather-pr-validator --prompt "$PROMPT"
