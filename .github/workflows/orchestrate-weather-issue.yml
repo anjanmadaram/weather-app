@@ -1,0 +1,53 @@
+name: Orchestrate weather issue
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  orchestrate:
+    if: >-
+      github.event.issue.pull_request == null &&
+      github.event.label.name == 'ready-orchestrate'
+    name: Coordinate planned work
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Install GitHub Copilot CLI
+        run: |
+          set -euo pipefail
+          curl -fsSL https://gh.io/copilot-install | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Run Weather Orchestrator
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+          WEATHER_AGENT: orchestrator
+          WEATHER_COMMENT: ${{ github.event.comment.body }}
+          WEATHER_RESPONSE_FILE: ${{ runner.temp }}/weather-response.md
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          set -euo pipefail
+          if [ -z "$COPILOT_GITHUB_TOKEN" ]; then
+            echo "Configure the COPILOT_GITHUB_TOKEN repository secret." >&2
+            exit 1
+          fi
+          python3 scripts/run_weather_agent.py
+
+      - name: Publish coordination report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          RESPONSE_FILE: ${{ runner.temp }}/weather-response.md
+        run: gh issue comment "$ISSUE_NUMBER" --body-file "$RESPONSE_FILE"

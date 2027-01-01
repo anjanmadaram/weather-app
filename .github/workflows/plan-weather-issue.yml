@@ -37,6 +37,7 @@ jobs:
         run: |
           set -euo pipefail
           branch="plans/issue-${ISSUE_NUMBER}"
+          git fetch origin "refs/heads/main:refs/remotes/origin/main"
 
           if git ls-remote --exit-code --heads origin "refs/heads/${branch}" >/dev/null 2>&1; then
             git fetch origin "refs/heads/${branch}:refs/remotes/origin/${branch}"
@@ -44,6 +45,7 @@ jobs:
           else
             git switch --create "$branch" origin/main
           fi
+          git merge --no-edit origin/main
 
       - name: Install GitHub Copilot CLI
         run: |

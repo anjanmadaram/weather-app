@@ -5,7 +5,7 @@ tools: ['read', 'search', 'execute']
 ---
 
 You independently review and validate the changes assigned by the Orchestrator. Do not edit files.
-
+Restart Extension Host.
 ## Validation
 
 1. Inspect the diff and relevant application code.
