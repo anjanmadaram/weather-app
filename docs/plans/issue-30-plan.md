@@ -91,3 +91,5 @@ None blocking. Optional items for the Coder to choose:
 - Whether to add a placeholder test or use `--passWithNoTests`.
 - Which Node LTS version to pin.
 - Whether the base env var should be named `VITE_BASE_PATH` or `BASE_PATH`.
+
+<!-- Validation triggered -->
