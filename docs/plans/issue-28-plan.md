@@ -1,75 +1,102 @@
 # Plan for issue #28: create code
 
-● List directory . 4 files found
+/ Search "**/*" 16 files found
+
+ MD Read docs/plans/issue-28-plan.md 75 lines read
 
  MD Read README.md 105 lines read
 
- / Search "{.github,scripts}/**" 14 files found
-
-# Implementation Plan: Issue #28 – City weather web page
+# Implementation Plan: Issue #28 – City weather web page (revised with answers)
 
 ## Summary
-The repo has no app code (only `README.md`, `scripts/`, and agent workflows). The plan is a small web page with a city-name text box that shows current weather from a free API. It needs no API key.
+The repo has no app code, only agent workflows and docs. Build a React + TypeScript + Vite page. The user types a city name, and the page shows current weather plus a 5-day forecast from Open-Meteo. It needs no API key. Units are fixed at °C and km/h. Only the first geocoding match is used.
 
 ## Assumptions
-- The user wants current conditions only. The issue doesn't mention a forecast.
-- Framework and deployment are undecided. The default is a static page (plain HTML, CSS and JS with no build step), because it is the simplest option. This is a proposal, not a decision.
-- The provider is also undecided. The proposed default is **Open-Meteo**. It is free, needs no key for non-commercial use, and has a geocoding endpoint (`geocoding-api.open-meteo.com/v1/search?name=`) and a forecast endpoint (`api.open-meteo.com/v1/forecast?current=...`). Verify its current terms before implementing.
-- With a keyless provider, no secret is needed and the browser can call the API directly (CORS is supported).
+- Decisions come from the issue comments: Open-Meteo, a 5-day forecast minimum, °C and km/h, React + TypeScript + Vite, and first match only.
+- GitHub Pages deployment is optional, so it goes in a final, deferrable step.
+- The app uses Vitest with React Testing Library and a mocked `fetch`. The issue doesn't name a test runner, so this is a proposal.
+- Verify the current Open-Meteo terms and the non-commercial limits before implementing.
 
 ## Ordered steps
-1. **Confirm decisions** (Owner: Weather Planner / user). Confirm the provider, units, and stack (see open questions). Files: none.
-2. **Weather service module** (Owner: Weather Coder). Files: `src/weather.js`.
-   - `geocodeCity(name)` returns the top match (name, country, lat, lon) or a "not found" result.
-   - `getCurrentWeather(lat, lon)` returns temperature, apparent temperature, humidity, wind and weather code.
-   - Map weather codes to text descriptions.
-   - Trim and validate input, use `encodeURIComponent`, set a timeout with `AbortController`, and normalize errors (network, HTTP status, no results).
-3. **Page UI** (Owner: Weather Designer). Files: `index.html`, `styles.css`.
-   - A labeled form with a text input and a Search button, and a results region.
-   - The results region is `aria-live="polite"`, with separate loading, error and empty states.
-   - Responsive layout, sufficient color contrast, visible focus styles, and keyboard submit with Enter.
-4. **Wire up the UI** (Owner: Weather Coder). Files: `src/main.js`.
-   - Handle form submit, call the service, and render results using `textContent` (no `innerHTML`, to avoid XSS).
-   - Disable the button while loading and ignore stale responses.
-5. **Tests** (Owner: Weather Coder). Files: `tests/weather.test.js`.
-   - Use mocked `fetch`. Cover success, city not found, empty input, HTTP error, network failure and timeout.
-   - This needs a test runner. Node's built-in `node:test` avoids dependencies, and the step needs `package.json` with a `test` script.
-6. **Docs** (Owner: Weather Coder). Files: `README.md`. Add run and test instructions and the API attribution/terms.
-7. **QA review** (Owner: Weather QA). Files: none. Run the validation commands below and do a manual check of the scenarios.
+1. **Scaffold the project** (Owner: Weather Coder). Files: `package.json`, `tsconfig.json`, `vite.config.ts`, `index.html`, `src/main.tsx`, `.gitignore`, `.nvmrc` or the `engines` field.
+   - Vite react-ts setup, plus scripts `dev`, `build`, `test`, `lint` and `typecheck`.
+   - Set `base` in `vite.config.ts` to a configurable value for Pages.
+2. **Types and weather service** (Owner: Weather Coder). Files: `src/types.ts`, `src/services/weather.ts`, `src/services/weatherCodes.ts`.
+   - `geocodeCity(name, signal)` calls `geocoding-api.open-meteo.com/v1/search?name=…&count=1`. It takes `results[0]` or throws a `NotFound` error.
+   - `getWeather(lat, lon, signal)` calls `api.open-meteo.com/v1/forecast` with these parameters:
+     - `current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code`
+     - `daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max`
+     - `forecast_days=5` (or 6 if today is excluded)
+     - `timezone=auto`
+     - `temperature_unit=celsius`
+     - `wind_speed_unit=kmh`
+   - Map WMO weather codes to a label and icon.
+   - Trim and validate input, and use `URLSearchParams`.
+   - Use a timeout with `AbortController`, and normalize errors into typed kinds: `validation`, `not-found`, `network`, `http`, `timeout`.
+   - Validate the response shape at runtime. Don't trust the JSON.
+3. **Hook** (Owner: Weather Coder). Files: `src/hooks/useWeather.ts`.
+   - State machine: `idle | loading | success | error`.
+   - Abort the previous request on a new search, so stale responses are ignored.
+4. **UI components and styles** (Owner: Weather Designer). Files: `src/App.tsx`, `src/components/SearchForm.tsx`, `CurrentWeather.tsx`, `Forecast.tsx`, `StatusMessage.tsx`, `src/styles.css`.
+   - The form has a labeled input, a Search button, and Enter to submit.
+   - The results region is `aria-live="polite"`. Errors use `role="alert"`.
+   - Separate loading, error and empty states.
+   - Responsive forecast cards, AA contrast, visible focus, and `prefers-reduced-motion`.
+   - Render text through React (no `dangerouslySetInnerHTML`).
+   - Show city, region and country so the user can see which match was used.
+5. **Tests** (Owner: Weather Coder). Files: `src/services/weather.test.ts`, `src/App.test.tsx`, `vitest.config.ts` (or config inside `vite.config.ts`).
+   - Service: success, no results, empty input, HTTP error, network error, timeout, malformed payload, and URL params (°C and km/h).
+   - UI: the loading, success (5 days), error and empty states, and a stale-response race.
+6. **Docs** (Owner: Weather Coder). Files: `README.md`.
+   - Add the app's run, build and test instructions, plus the Open-Meteo attribution and terms.
+   - Update the "Notes" line that says the provider and framework are deferred.
+7. **Optional: GitHub Pages deploy** (Owner: Weather Coder). Files: `.github/workflows/deploy-pages.yml`.
+   - Build, then run `actions/upload-pages-artifact` and `actions/deploy-pages` on push to `main`.
+   - Defer this if it isn't wanted yet.
+8. **QA review** (Owner: Weather QA). Files: none. Run the validation commands and the manual scenarios below.
 
 ## Dependencies and parallel work
-- Step 1 must finish first.
-- Steps 2 and 3 can run in parallel, but they must agree on the result object shape (`{city, country, tempC, feelsLikeC, humidity, windKph, description}`).
-- Step 4 depends on 2 and 3. Step 5 depends on 2. Step 6 can run alongside 5.
-- Step 7 runs last.
+- Step 1 comes first.
+- Steps 2 and 4 can run in parallel once the types in `src/types.ts` are agreed. Proposed shape: `{location:{name,region,country,lat,lon}, current:{tempC,feelsLikeC,humidity,windKph,code}, daily:[{date,maxC,minC,precipPct,code}]}`.
+- Step 3 depends on 2.
+- Step 4 needs the hook from step 3 to be wired in. Until then it can use the types with stub props.
+- Step 5 depends on 2 and 3, and UI tests need step 4.
+- Steps 6 and 7 can run alongside step 5.
+- Step 8 runs last.
 
 ## API and configuration requirements
-- No secret is needed for Open-Meteo.
-- If a keyed provider is chosen instead (for example OpenWeatherMap, with the secret `WEATHER_API_KEY`), a key must not ship in client-side code. That would need a small server or serverless proxy, with the key kept in an env var or repo secret and kept out of logs.
-- Existing `COPILOT_GITHUB_TOKEN` is only for the agent workflows.
+- No secret is needed. Calls go straight from the browser, and Open-Meteo supports CORS.
+- Endpoints are fixed in a single config constant. They could be overridden by `VITE_*` variables for tests, but no secrets go there.
+- Pages deployment needs the repository setting "Pages → Source: GitHub Actions".
+- The existing `COPILOT_GITHUB_TOKEN` is only for the agent workflows.
+- Never log full request URLs or user-entered input beyond what's necessary.
 
 ## Risks and edge cases
-- Ambiguous city names (for example, "Springfield") and non-ASCII names. Consider showing the country or region, or offering a choice of matches.
-- Empty or whitespace-only input, very long input, and special characters.
+- Ambiguous names such as "Springfield": only the first match is used (as decided), so show region and country. Cities that Open-Meteo doesn't know return "not found".
+- Empty or whitespace-only input, very long input (cap the length), special characters, and non-ASCII names.
 - Rate limits, API downtime, slow networks, and offline use.
-- The free tier's terms (non-commercial use, attribution) may limit later use.
-- Rapid repeated searches causing out-of-order responses.
-- Units (°C or °F) are not specified.
+- Rapid repeated searches causing out-of-order responses (handled by aborting).
+- Daily dates should use the location's timezone (`timezone=auto`). Don't parse them in the browser's timezone, which would shift the day.
+- With the Pages `base` path, asset URLs break if `base` is wrong.
+- Open-Meteo's free tier is non-commercial and needs attribution.
+- The `forecast_days` choice: confirm whether "5-day" includes today.
 
 ## Validation commands
-- `node --test tests/` should pass all tests.
-- `python3 -m http.server 8000`, then open `http://localhost:8000` and check these cases:
-  - A valid city such as "London" shows weather.
-  - A nonsense string shows a "city not found" message.
+- `npm ci`: installs cleanly.
+- `npm run typecheck && npm run lint`: no errors.
+- `npm test -- --run`: all tests pass.
+- `npm run build`: produces `dist/`.
+- `npm run dev` or `npm run preview`, then check manually:
+  - "London" shows current weather and 5 forecast days in °C and km/h.
+  - A nonsense string shows "city not found".
   - An empty submit shows a validation message.
   - With the network offline, an error message appears.
-- Keyboard-only use works, and the screen-reader live region announces results.
-- `git grep -i "api[_-]key"` finds no secrets.
+  - Keyboard-only use works, and the screen reader announces results.
+  - A 320px-wide viewport doesn't overflow.
+- `git grep -iE "api[_-]?key|secret"` finds nothing in `src/`.
 
 ## Open questions
-1. Is Open-Meteo acceptable, or is another provider preferred?
-2. Is current weather enough, or is a multi-day forecast needed?
-3. Should units be °C, °F, or switchable?
-4. Is plain HTML/JS fine, or is a specific framework required?
-5. Is there a deployment target (for example GitHub Pages)?
-6. Should the page handle multiple matching cities, or just use the top match?
+1. Does "5-day minimum" include today? The plan proposes today plus the next 4 days (or `forecast_days=5`), and could show more.
+2. Is GitHub Pages wanted now, or deferred (step 7 is optional)? If it's wanted, what is the repo's Pages base path?
+3. Are Vitest and React Testing Library acceptable? (Proposed.)
+4. Should the app remember the last searched city (for example in `localStorage`)? Not required; the plan omits it.
