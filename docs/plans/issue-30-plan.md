@@ -43,6 +43,7 @@ The repo has no app code, only agent workflows, docs and scripts. This step adds
        "@types/react": "^18.2.0",
        "@types/react-dom": "^18.2.0",
        "@vitejs/plugin-react": "^4.2.0",
+       "@types/node": "^20.0.0",
        "eslint": "^9.0.0",
        "eslint-plugin-react-hooks": "^5.0.0",
        "jsdom": "^24.0.0",
@@ -70,14 +71,14 @@ The repo has no app code, only agent workflows, docs and scripts. This step adds
        "jsx": "react-jsx",
        "moduleResolution": "bundler",
        "resolveJsonModule": true,
-       "types": ["vite/client", "vitest/globals"],
+       "types": ["vite/client", "vitest/globals", "node"],
        "baseUrl": "."
      },
      "include": ["src", "vite.config.ts"]
    }
    ```
 
-3. **`vite.config.ts`** – Configure React plugin, `base` from `VITE_BASE_PATH` env var, and vitest with jsdom, setupFiles, and `--passWithNoTests`.
+3. **`vite.config.ts`** – Configure React plugin, `base` from `VITE_BASE_PATH` env var, and vitest with jsdom, setupFiles, and `passWithNoTests` config key.
    ```typescript
    import { defineConfig } from 'vitest/config';
    import react from '@vitejs/plugin-react';
