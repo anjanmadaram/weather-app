@@ -3,8 +3,6 @@ name: Validate plan PR
 on:
   pull_request:
     types: [opened, synchronize, ready_for_review]
-    paths:
-      - 'docs/plans/issue-*-plan.md'
 
 permissions:
   contents: read
