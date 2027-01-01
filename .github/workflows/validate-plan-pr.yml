@@ -26,7 +26,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # Extract issue number from PR head ref: plans/issue-{N}
+          # Extract issue number from PR head ref: plans/issue-{N} or agents/issue-{N}
           issue_number=$(echo "${{ github.head_ref }}" | grep -oE 'issue-[0-9]+' | grep -oE '[0-9]+')
           echo "issue_number=$issue_number" >> "$GITHUB_OUTPUT"
           
@@ -36,8 +36,11 @@ jobs:
           body=$(echo "$issue_data" | jq -r '.body')
           labels=$(echo "$issue_data" | jq -r '.labels[].name' | tr '\n' ',' | sed 's/,$//')
           
+          # Base64-encode the body to handle special characters
+          body_encoded=$(echo "$body" | base64 -w0)
+          
           echo "title=$title" >> "$GITHUB_OUTPUT"
-          echo "body=$body" >> "$GITHUB_OUTPUT"
+          echo "body_encoded=$body_encoded" >> "$GITHUB_OUTPUT"
           echo "labels=$labels" >> "$GITHUB_OUTPUT"
 
       - name: Install GitHub Copilot CLI
@@ -54,7 +57,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           ISSUE_NUMBER: ${{ steps.issue_info.outputs.issue_number }}
           ISSUE_TITLE: ${{ steps.issue_info.outputs.title }}
-          ISSUE_BODY: ${{ steps.issue_info.outputs.body }}
+          ISSUE_BODY_ENCODED: ${{ steps.issue_info.outputs.body_encoded }}
           ISSUE_LABELS: ${{ steps.issue_info.outputs.labels }}
         run: |
           set -euo pipefail
@@ -62,6 +65,9 @@ jobs:
             echo "Configure the COPILOT_GITHUB_TOKEN repository secret." >&2
             exit 1
           fi
+          
+          # Decode the base64-encoded issue body
+          ISSUE_BODY=$(echo "$ISSUE_BODY_ENCODED" | base64 -d)
           
           plan_file="docs/plans/issue-${ISSUE_NUMBER}-plan.md"
           plan_content=$(cat "$plan_file" 2>/dev/null || echo "Plan file not found")
