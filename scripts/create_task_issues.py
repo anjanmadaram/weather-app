@@ -154,8 +154,14 @@ def main() -> None:
 This task is part of a larger feature implementation. Work on this task after the parent issue's plan is approved.
 """
         
-        # Set labels based on agent type
-        labels = [f"ready-{task['agent_type']}"]
+        # Set labels based on agent type (map to actual workflow labels)
+        label_map = {
+            "designer": "ready-design",
+            "coder": "ready-implement",
+            "qa": "ready-qa",
+        }
+        label = label_map.get(task["agent_type"], f"ready-{task['agent_type']}")
+        labels = [label]
         
         print(f"Creating issue for: {issue_title}")
         created_issue = create_issue(
