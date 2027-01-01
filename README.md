@@ -27,8 +27,10 @@ All workflows are triggered by adding labels to issues and pull requests. An aut
 1. **Add `ready` label** → Weather Planner generates a plan from the issue description and discussion
    - Plan is saved to `docs/plans/issue-<number>-plan.md`
    - Plan PR is created for review and discussion
+   - ⚠️ **You must merge the plan PR to `main` before proceeding**
 
-2. **Merge the plan PR** → Approve the implementation approach
+2. **Merge the plan PR** → Approve and merge the implementation plan to `main`
+   - This is a prerequisite for all subsequent agents (Orchestrator, Designer, Coder)
 
 3. **Add `ready-orchestrate` label** → Weather Orchestrator reviews the plan and reports:
    - Next actionable tasks

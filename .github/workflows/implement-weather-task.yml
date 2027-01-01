@@ -51,7 +51,7 @@ jobs:
         env:
           COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
           WEATHER_AGENT: coder
-          WEATHER_COMMENT: ${{ github.event.comment.body }}
+          WEATHER_COMMENT: ''
           WEATHER_RESPONSE_FILE: ${{ runner.temp }}/weather-response.md
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           ISSUE_TITLE: ${{ github.event.issue.title }}
