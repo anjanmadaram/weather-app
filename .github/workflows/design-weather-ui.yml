@@ -1,8 +1,8 @@
 name: Design weather UI
 
 on:
-  issues:
-    types: [labeled]
+  issue_comment:
+    types: [created]
 
 permissions:
   contents: write
@@ -13,7 +13,10 @@ jobs:
   design:
     if: >-
       github.event.issue.pull_request == null &&
-      github.event.label.name == 'ready-design'
+      startsWith(github.event.comment.body, '/design') &&
+      (github.event.comment.author_association == 'OWNER' ||
+       github.event.comment.author_association == 'MEMBER' ||
+       github.event.comment.author_association == 'COLLABORATOR')
     name: Implement planned UI task
     runs-on: ubuntu-latest
     timeout-minutes: 30

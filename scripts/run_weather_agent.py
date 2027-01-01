@@ -22,11 +22,15 @@ def main() -> None:
         raise SystemExit(f"WEATHER_AGENT must be one of: {', '.join(AGENTS)}")
     agent, command = AGENTS[role]
     comment = os.environ.get("WEATHER_COMMENT", "").strip()
-    command_parts = comment.split(maxsplit=1)
-    if not command_parts or command_parts[0] != command:
-        raise SystemExit(f"Comment must start with {command}")
-    if role in {"coder", "designer"} and len(command_parts) == 1:
-        raise SystemExit(f"Add the planned task after {command}")
+    
+    # Orchestrator and QA are triggered by labels (no command required)
+    # Coder and Designer are triggered by commands (require task specification)
+    if role not in {"orchestrator", "qa"}:
+        command_parts = comment.split(maxsplit=1)
+        if not command_parts or command_parts[0] != command:
+            raise SystemExit(f"Comment must start with {command}")
+        if role in {"coder", "designer"} and len(command_parts) == 1:
+            raise SystemExit(f"Add the planned task after {command}")
 
     issue_number = os.environ.get("ISSUE_NUMBER", "")
     if not re.fullmatch(r"\d+", issue_number):

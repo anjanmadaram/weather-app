@@ -12,23 +12,25 @@ This repository includes custom GitHub Copilot agents in `.github/agents/`:
 
 ### Workflow Triggers
 
-All workflows are triggered by adding labels to issues and pull requests. An authorized repository collaborator can add these labels to start each workflow step:
+Labels and comments are used to trigger agent workflows:
 
-| Workflow | Trigger Label | On | Purpose |
-|----------|---------------|----|----|
-| **Plan weather issue** | `ready` | Issue | Weather Planner generates implementation plan |
-| **Orchestrate weather issue** | `ready-orchestrate` | Issue | Weather Orchestrator reviews plan and coordinates work |
-| **Design weather UI** | `ready-design` | Issue | Weather Designer implements UI tasks |
-| **Implement weather task** | `ready-implement` | Issue | Weather Coder implements backend/feature tasks |
-| **QA weather pull request** | `ready-qa` | Pull Request | Weather QA reviews and validates changes |
+| Workflow | Trigger Type | Details |
+|----------|--------------|---------|
+| **Plan weather issue** | Label: `ready` | Automatically triggered on issues labeled "ready" |
+| **Orchestrate weather issue** | Label: `ready-orchestrate` | Automatically triggered on issues labeled "ready-orchestrate" |
+| **Design weather UI** | Comment: `/design {task}` | Triggered by commenting `/design` + task name on the issue |
+| **Implement weather task** | Comment: `/implement {task}` | Triggered by commenting `/implement` + task name on the issue |
+| **QA weather pull request** | Label: `ready-qa` | Automatically triggered on PRs labeled "ready-qa" |
 
 ### Workflow Steps
 
 1. **Add `ready` label** → Weather Planner generates a plan from the issue description and discussion
    - Plan is saved to `docs/plans/issue-<number>-plan.md`
    - Plan PR is created for review and discussion
+   - ⚠️ **You must merge the plan PR to `main` before proceeding**
 
-2. **Merge the plan PR** → Approve the implementation approach
+2. **Merge the plan PR** → Approve and merge the implementation plan to `main`
+   - This is a prerequisite for all subsequent agents (Orchestrator, Designer, Coder)
 
 3. **Add `ready-orchestrate` label** → Weather Orchestrator reviews the plan and reports:
    - Next actionable tasks
@@ -36,13 +38,15 @@ All workflows are triggered by adding labels to issues and pull requests. An aut
    - Dependencies and parallel work opportunities
    - Suggested order of execution
 
-4. **Add `ready-design` label** → Weather Designer implements the UI tasks from the plan
+4. **Comment `/design {task}`** → Weather Designer implements the UI task (e.g., `/design Build the accessible interface`)
    - Opens or updates a UI implementation PR
    - Reports changes and validation results
+   - Replace `{task}` with the exact task name from the plan's "Ordered steps" section
 
-5. **Add `ready-implement` label** → Weather Coder implements the backend/feature tasks from the plan
+5. **Comment `/implement {task}`** → Weather Coder implements the backend/feature task (e.g., `/implement Scaffold the app`)
    - Opens or updates an implementation PR
    - Reports changes and validation results
+   - Replace `{task}` with the exact task name from the plan's "Ordered steps" section
 
 6. **Review implementation PR(s)** → Check agent changes and CI results before merging
 
