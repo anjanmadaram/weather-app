@@ -1,0 +1,113 @@
+name: Validate plan PR
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - 'docs/plans/issue-*-plan.md'
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: read
+
+jobs:
+  validate:
+    name: Validate plan and approve
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+
+      - name: Extract issue number from plan file
+        id: issue_info
+        run: |
+          set -euo pipefail
+          # Extract issue number from PR head ref: plans/issue-{N}
+          issue_number=$(echo "${{ github.head_ref }}" | grep -oE 'issue-[0-9]+' | grep -oE '[0-9]+')
+          echo "issue_number=$issue_number" >> "$GITHUB_OUTPUT"
+          echo "Issue number: $issue_number"
+
+      - name: Fetch issue details
+        id: issue_details
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ steps.issue_info.outputs.issue_number }}
+        run: |
+          set -euo pipefail
+          issue_data=$(gh issue view "$ISSUE_NUMBER" --json title,body,labels)
+          title=$(echo "$issue_data" | jq -r '.title')
+          body=$(echo "$issue_data" | jq -r '.body')
+          labels=$(echo "$issue_data" | jq -r '.labels[].name' | tr '\n' ',' | sed 's/,$//')
+          
+          echo "title=$title" >> "$GITHUB_OUTPUT"
+          echo "body=$body" >> "$GITHUB_OUTPUT"
+          echo "labels=$labels" >> "$GITHUB_OUTPUT"
+          echo "Issue: $title"
+          echo "Labels: $labels"
+
+      - name: Validate plan file exists and is not empty
+        id: validate
+        env:
+          ISSUE_NUMBER: ${{ steps.issue_info.outputs.issue_number }}
+        run: |
+          set -euo pipefail
+          plan_file="docs/plans/issue-${ISSUE_NUMBER}-plan.md"
+          
+          if [ ! -f "$plan_file" ]; then
+            echo "validation_passed=false" >> "$GITHUB_OUTPUT"
+            echo "validation_message=❌ Plan file not found: $plan_file" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          
+          file_size=$(wc -c < "$plan_file")
+          if [ "$file_size" -lt 100 ]; then
+            echo "validation_passed=false" >> "$GITHUB_OUTPUT"
+            echo "validation_message=❌ Plan file is too small (less than 100 bytes)" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          
+          if grep -q "^# Plan for issue" "$plan_file"; then
+            echo "validation_passed=true" >> "$GITHUB_OUTPUT"
+            echo "validation_message=✅ Plan file validated successfully" >> "$GITHUB_OUTPUT"
+          else
+            echo "validation_passed=false" >> "$GITHUB_OUTPUT"
+            echo "validation_message=❌ Plan file missing expected header" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+      - name: Approve PR if valid
+        if: steps.validate.outputs.validation_passed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          gh pr review "$PR_NUMBER" --approve --body "✅ Plan validated and approved by the validation workflow. Ready for merge."
+
+      - name: Comment on PR with validation results
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          VALIDATION_MESSAGE: ${{ steps.validate.outputs.validation_message }}
+          ISSUE_NUMBER: ${{ steps.issue_info.outputs.issue_number }}
+          ISSUE_TITLE: ${{ steps.issue_details.outputs.title }}
+          ISSUE_LABELS: ${{ steps.issue_details.outputs.labels }}
+        run: |
+          set -euo pipefail
+          
+          comment_body="## Plan Validation Report
+
+**Issue #${ISSUE_NUMBER}:** ${ISSUE_TITLE}
+**Labels:** ${ISSUE_LABELS}
+
+### Validation Result
+${VALIDATION_MESSAGE}
+
+This PR contains the plan for issue #${ISSUE_NUMBER}. Once approved, merge it to main so the task agents can proceed."
+          
+          gh pr comment "$PR_NUMBER" --body "$comment_body"
