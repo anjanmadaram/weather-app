@@ -1,15 +1,3 @@
-# Plan for issue #31: Step 2: Types and service
-
-● List directory . 5 files found
-
- / Search "{package.json,tsconfig*.json,vite.config.*,vitest.config.*,src/**/*,.env*,R… 1 file found
-
- MD Read README.md 105 lines read
-
- / Search "{docs,scripts,.github}/**/*" 15 files found
-
- MD Read docs/plans/issue-28-plan.md 102 lines read
-
 # Plan for issue #31: Step 2 – Types and service
 
 ## Summary
