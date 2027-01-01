@@ -13,32 +13,27 @@ permissions:
 
 jobs:
   validate:
-    name: Validate plan and approve
+    name: Validate plan with Weather PR Validator
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Check out PR branch
         uses: actions/checkout@v4
         with:
           ref: ${{ github.head_ref }}
 
-      - name: Extract issue number from plan file
+      - name: Extract issue number and details
         id: issue_info
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           # Extract issue number from PR head ref: plans/issue-{N}
           issue_number=$(echo "${{ github.head_ref }}" | grep -oE 'issue-[0-9]+' | grep -oE '[0-9]+')
           echo "issue_number=$issue_number" >> "$GITHUB_OUTPUT"
-          echo "Issue number: $issue_number"
-
-      - name: Fetch issue details
-        id: issue_details
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ steps.issue_info.outputs.issue_number }}
-        run: |
-          set -euo pipefail
-          issue_data=$(gh issue view "$ISSUE_NUMBER" --json title,body,labels)
+          
+          # Fetch issue details
+          issue_data=$(gh issue view "$issue_number" --json title,body,labels)
           title=$(echo "$issue_data" | jq -r '.title')
           body=$(echo "$issue_data" | jq -r '.body')
           labels=$(echo "$issue_data" | jq -r '.labels[].name' | tr '\n' ',' | sed 's/,$//')
@@ -46,68 +41,53 @@ jobs:
           echo "title=$title" >> "$GITHUB_OUTPUT"
           echo "body=$body" >> "$GITHUB_OUTPUT"
           echo "labels=$labels" >> "$GITHUB_OUTPUT"
-          echo "Issue: $title"
-          echo "Labels: $labels"
 
-      - name: Validate plan file exists and is not empty
-        id: validate
-        env:
-          ISSUE_NUMBER: ${{ steps.issue_info.outputs.issue_number }}
+      - name: Install GitHub Copilot CLI
         run: |
           set -euo pipefail
+          curl -fsSL https://gh.io/copilot-install | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Run Weather PR Validator
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          ISSUE_NUMBER: ${{ steps.issue_info.outputs.issue_number }}
+          ISSUE_TITLE: ${{ steps.issue_info.outputs.title }}
+          ISSUE_BODY: ${{ steps.issue_info.outputs.body }}
+          ISSUE_LABELS: ${{ steps.issue_info.outputs.labels }}
+        run: |
+          set -euo pipefail
+          if [ -z "$COPILOT_GITHUB_TOKEN" ]; then
+            echo "Configure the COPILOT_GITHUB_TOKEN repository secret." >&2
+            exit 1
+          fi
+          
           plan_file="docs/plans/issue-${ISSUE_NUMBER}-plan.md"
+          plan_content=$(cat "$plan_file" 2>/dev/null || echo "Plan file not found")
           
-          if [ ! -f "$plan_file" ]; then
-            echo "validation_passed=false" >> "$GITHUB_OUTPUT"
-            echo "validation_message=❌ Plan file not found: $plan_file" >> "$GITHUB_OUTPUT"
-            exit 1
-          fi
+          context="You are the Weather PR Validator agent. Review this plan PR and validate it.
+
+Issue #${ISSUE_NUMBER}: ${ISSUE_TITLE}
+Labels: ${ISSUE_LABELS}
+
+Issue Body:
+${ISSUE_BODY}
+
+Plan File (docs/plans/issue-${ISSUE_NUMBER}-plan.md):
+${plan_content}
+
+Tasks:
+1. Verify the plan file is complete and well-structured
+2. Check alignment with the parent issue and plan
+3. Validate that implementation requirements are clear
+4. Ensure prerequisites and dependencies are documented
+5. Confirm validation steps are specific and testable
+6. If all checks pass, approve with ✅ badge
+7. If issues found, request changes with detailed feedback
+
+Provide your validation report and approval decision."
           
-          file_size=$(wc -c < "$plan_file")
-          if [ "$file_size" -lt 100 ]; then
-            echo "validation_passed=false" >> "$GITHUB_OUTPUT"
-            echo "validation_message=❌ Plan file is too small (less than 100 bytes)" >> "$GITHUB_OUTPUT"
-            exit 1
-          fi
-          
-          if grep -q "^# Plan for issue" "$plan_file"; then
-            echo "validation_passed=true" >> "$GITHUB_OUTPUT"
-            echo "validation_message=✅ Plan file validated successfully" >> "$GITHUB_OUTPUT"
-          else
-            echo "validation_passed=false" >> "$GITHUB_OUTPUT"
-            echo "validation_message=❌ Plan file missing expected header" >> "$GITHUB_OUTPUT"
-            exit 1
-          fi
-
-      - name: Approve PR if valid
-        if: steps.validate.outputs.validation_passed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          set -euo pipefail
-          gh pr review "$PR_NUMBER" --approve --body "✅ Plan validated and approved by the validation workflow. Ready for merge."
-
-      - name: Comment on PR with validation results
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          VALIDATION_MESSAGE: ${{ steps.validate.outputs.validation_message }}
-          ISSUE_NUMBER: ${{ steps.issue_info.outputs.issue_number }}
-          ISSUE_TITLE: ${{ steps.issue_details.outputs.title }}
-          ISSUE_LABELS: ${{ steps.issue_details.outputs.labels }}
-        run: |
-          set -euo pipefail
-          
-          comment_body="## Plan Validation Report
-
-**Issue #${ISSUE_NUMBER}:** ${ISSUE_TITLE}
-**Labels:** ${ISSUE_LABELS}
-
-### Validation Result
-${VALIDATION_MESSAGE}
-
-This PR contains the plan for issue #${ISSUE_NUMBER}. Once approved, merge it to main so the task agents can proceed."
-          
-          gh pr comment "$PR_NUMBER" --body "$comment_body"
+          copilot --agent=weather-pr-validator --prompt "$context"
