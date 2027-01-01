@@ -4,7 +4,7 @@
   "description": "A simple weather forecast app using React, TypeScript, and Vite with Open-Meteo API",
   "type": "module",
   "private": true,
-  "engines": {
+  "engines": { 
     "node": ">=20.0.0"
   },
   "scripts": {
