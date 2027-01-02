@@ -1,18 +1,3 @@
-# Plan for issue #32: Step 3: Hook
-
-✗ Search  rg: /home/runner/work/weather-app/weather-app/src: No such file or directory (os error 2)
-   rg: /home/runner/work/weather-app/weather-app/src: No such file or directory (os error 2)
-   rg: /home/runner/work/weather-app/weather-app/package.json: No such file or directory (os error 
-   2)
-
- ● List directory . 5 files found
-
- MD Read README.md 105 lines read
-
- / Search "{docs,scripts,.github}/**/*" 15 files found
-
- MD Read docs/plans/issue-28-plan.md 102 lines read
-
 # Plan for issue #32: Step 3 – `useWeather` hook
 
 ## Summary
