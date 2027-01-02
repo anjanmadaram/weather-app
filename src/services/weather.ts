@@ -4,7 +4,6 @@
  */
 
 import { CurrentWeather, DailyForecast, Location, WeatherError, WeatherReport } from '../types';
-import { describeWeatherCode } from './weatherCodes';
 
 // API endpoints
 const GEOCODING_ENDPOINT = 'https://geocoding-api.open-meteo.com/v1/search';

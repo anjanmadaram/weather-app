@@ -81,9 +81,10 @@ export class WeatherError extends Error {
         return 'Server error. Please try again later.';
       case 'timeout':
         return 'Request timed out. Please try again.';
-      default:
+      default: {
         const _exhaustive: never = this.kind;
         return _exhaustive;
+      }
     }
   }
 }
